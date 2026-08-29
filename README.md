@@ -32,4 +32,5 @@ compensate the same sprint.
 ## Build
 
 `dotnet build -c Release` with the .NET SDK 8+. `SptRoot` in the csproj walks three folders up to the
-SPT install. Built against SPT 4.0.13 (EFT 0.16.9) on stable named classes only — no obfuscated hooks.
+SPT install. Built against SPT 4.1.3 (EFT 0.16.9.40743) and will not load on 4.0.x — the movement state
+classes it patches were renamed when the 4.1 client was deobfuscated.

@@ -29,7 +29,7 @@ namespace UniversalSensitivity
             // under it, fast swipes get truncated to it, which reads as sensitivity dropping the harder
             // you flick. 99 is the container default the unclamped states run. Left alone everywhere
             // else — mounting a weapon clamps for a reason.
-            if (__instance is JumpStateClass || __instance is JumpLandingStateClass)
+            if (__instance is JumpPlayerState || __instance is JumpLandingState)
                 __instance.RotationSpeedClamp = 99f;
         }
     }
@@ -72,10 +72,10 @@ namespace UniversalSensitivity
     // the same frame it was made. The jump itself — height, takeoff delay, the overweight penalty — runs
     // in the state's motion half and stays untouched. Run and the pose transitions share the same lerp
     // constant but never read as laggy, so only the jump state gets corrected.
-    [HarmonyPatch(typeof(JumpStateClass), nameof(JumpStateClass.ApplyMovementAndRotation))]
+    [HarmonyPatch(typeof(JumpPlayerState), nameof(JumpPlayerState.ApplyMovementAndRotation))]
     static class AirTurnPatch
     {
-        static void Postfix(JumpStateClass __instance)
+        static void Postfix(JumpPlayerState __instance)
         {
             var ctx = __instance.MovementContext;
             if (ctx == null) return;

@@ -1,44 +1,56 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net472</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
     <LangVersion>latest</LangVersion>
     <AssemblyName>UniversalSensitivity</AssemblyName>
     <RootNamespace>UniversalSensitivity</RootNamespace>
-    <Version>1.1.0</Version>
+    <Version>2.0.0</Version>
     <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
     <DebugType>none</DebugType>
+    <GenerateDependencyFile>false</GenerateDependencyFile>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
-    <SptRoot>$(MSBuildProjectDirectory)\..\..\..</SptRoot>
-    <Managed>$(SptRoot)\EscapeFromTarkov_Data\Managed</Managed>
+    <SptRoot Condition="'$(SptRoot)' == ''">$(MSBuildProjectDirectory)\..\..\SPT 5</SptRoot>
+    <BepInExCore>$(SptRoot)\BepInEx\core</BepInExCore>
+    <Interop>$(SptRoot)\BepInEx\interop</Interop>
+    <SptPlugins>$(SptRoot)\BepInEx\plugins\sptushonka</SptPlugins>
+    <!-- SPT's IL2CPP analyzers flag inlined and shared patch targets. Used when they are in the NuGet cache. -->
+    <Il2CppAnalyzerDir Condition="'$(Il2CppAnalyzerDir)' == ''">$(NuGetPackageRoot)sptushonka.analyzers.il2cpp\1.3.5.1-48982.8\analyzers\dotnet\cs</Il2CppAnalyzerDir>
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+    <Reference Include="$(BepInExCore)\BepInEx.Core.dll" Private="false" />
+    <Reference Include="$(BepInExCore)\BepInEx.Unity.IL2CPP.dll" Private="false" />
+    <Reference Include="$(BepInExCore)\0Harmony.dll" Private="false" />
+    <Reference Include="$(BepInExCore)\Il2CppInterop.Runtime.dll" Private="false" />
+    <Reference Include="$(BepInExCore)\Il2CppInterop.Common.dll" Private="false" />
+    <Reference Include="$(SptPlugins)\SPTushonka.Reflection.dll" Private="false" />
+    <!-- Game types inherit across many interop assemblies, so all of them are referenced. -->
+    <Reference Include="$(Interop)\*.dll" Private="false" />
   </ItemGroup>
 
-  <ItemGroup>
-    <Reference Include="BepInEx">
-      <HintPath>$(SptRoot)\BepInEx\core\BepInEx.dll</HintPath>
-      <Private>false</Private>
-    </Reference>
-    <Reference Include="0Harmony">
-      <HintPath>$(SptRoot)\BepInEx\core\0Harmony.dll</HintPath>
-      <Private>false</Private>
-    </Reference>
-    <Reference Include="Assembly-CSharp">
-      <HintPath>$(Managed)\Assembly-CSharp.dll</HintPath>
-      <Private>false</Private>
-    </Reference>
-    <Reference Include="UnityEngine">
-      <HintPath>$(Managed)\UnityEngine.dll</HintPath>
-      <Private>false</Private>
-    </Reference>
-    <Reference Include="UnityEngine.CoreModule">
-      <HintPath>$(Managed)\UnityEngine.CoreModule.dll</HintPath>
-      <Private>false</Private>
-    </Reference>
+  <ItemGroup Condition="Exists('$(Il2CppAnalyzerDir)')">
+    <Analyzer Include="$(Il2CppAnalyzerDir)\*.dll" />
   </ItemGroup>
+
+  <Target Name="CheckSptRoot" BeforeTargets="ResolveAssemblyReferences">
+    <Error Condition="!Exists('$(Interop)\Assembly-CSharp.dll')" Text="No interop assemblies under '$(SptRoot)'. Pass -p:SptRoot=&lt;SPT 5.0 folder&gt;, and start the game once so BepInEx generates them." />
+  </Target>
+
+  <!-- Every build packs UniversalSensitivity.zip next to this file. It extracts into the SPT folder. -->
+  <Target Name="PackageZip" AfterTargets="Build">
+    <PropertyGroup>
+      <ZipStagingDir>$(MSBuildProjectDirectory)\$(BaseIntermediateOutputPath)zip-staging\</ZipStagingDir>
+      <ZipInternalPath>BepInEx\plugins\$(AssemblyName)</ZipInternalPath>
+      <ZipOutputFile>$(MSBuildProjectDirectory)\$(AssemblyName).zip</ZipOutputFile>
+    </PropertyGroup>
+    <RemoveDir Directories="$(ZipStagingDir)" />
+    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(ZipStagingDir)$(ZipInternalPath)" />
+    <ZipDirectory SourceDirectory="$(ZipStagingDir)" DestinationFile="$(ZipOutputFile)" Overwrite="true" />
+    <RemoveDir Directories="$(ZipStagingDir)" />
+    <Message Importance="high" Text="Packaged $(TargetFileName) -&gt; $(ZipOutputFile) (inside zip: $(ZipInternalPath))" />
+  </Target>
 
   <!-- Drop the built plugin straight into the game after each build. SkipDeploy=true builds without
        touching the install. -->

@@ -1,15 +1,19 @@
 using BepInEx;
-using HarmonyLib;
+using BepInEx.Unity.IL2CPP;
 
 namespace UniversalSensitivity
 {
-    [BepInPlugin("com.sipto.universalsensitivity", "Universal Sensitivity", "1.1.0")]
-    public class Plugin : BaseUnityPlugin
+    [BepInPlugin("com.sipto.universalsensitivity", "Universal Sensitivity", "2.0.0")]
+    [BepInDependency("com.sptushonka.core")]
+    public class Plugin : BasePlugin
     {
-        void Awake()
+        public override void Load()
         {
-            new Harmony("com.sipto.universalsensitivity").PatchAll();
-            Logger.LogInfo("Universal Sensitivity loaded");
+            new StateSensitivityPatch().Enable();
+            new SprintDrainPatch().Enable();
+            new FreeLookPatch().Enable();
+            new AirTurnPatch().Enable();
+            Log.LogInfo("Universal Sensitivity loaded");
         }
     }
 }

@@ -23,7 +23,7 @@ No config; the numbers are the point.
 
 ## Install
 
-Copy the `UniversalSensitivity` folder into `BepInEx/plugins`. Client-side only — fine in a Fika group
+Extract `UniversalSensitivity.zip` into your SPT folder. Client-side only — fine in a Fika group
 without everyone running it.
 
 Don't run it alongside Sprint Sensitivity Fixer; this covers everything that mod does and they'd both
@@ -31,6 +31,10 @@ compensate the same sprint.
 
 ## Build
 
-`dotnet build -c Release` with the .NET SDK 8+. `SptRoot` in the csproj walks three folders up to the
-SPT install. Built against SPT 4.1.3 (EFT 0.16.9.40743) and will not load on 4.0.x — the movement state
-classes it patches were renamed when the 4.1 client was deobfuscated.
+`dotnet build -c Release` with the .NET SDK 10. `SptRoot` in the csproj points at an `SPT 5` folder two
+levels up; pass `-p:SptRoot="<your SPT folder>"` if yours is elsewhere. Start the game once first so BepInEx
+generates the interop assemblies the build references. Every build packs `UniversalSensitivity.zip` next to
+the csproj and copies the plugin into that install; add `-p:SkipDeploy=true` to only pack the zip.
+
+Built against SPT 5.0 (EFT 1.3.5.48982). SPT 5.0 runs the game on IL2CPP, so this version will not load on 4.x;
+1.1.0 is the last build for SPT 4.1.

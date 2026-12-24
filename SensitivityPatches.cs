@@ -1,5 +1,7 @@
+using System.Reflection;
 using EFT;
 using HarmonyLib;
+using SPTushonka.Reflection.Patching;
 using UnityEngine;
 
 namespace UniversalSensitivity
@@ -9,18 +11,18 @@ namespace UniversalSensitivity
     // and ClampRotation multiplies it into the look delta. Gear and scope sensitivity ride a separate path
     // (Player.GetRotationMultiplier), so pinning the state multiplier removes the action penalties and
     // nothing else. Written every call because nearly every state re-stamps the field on entry.
-    [HarmonyPatch(typeof(MovementState), nameof(MovementState.ClampRotation))]
-    static class StateSensitivityPatch
+    internal sealed class StateSensitivityPatch : ModulePatch
     {
-        internal static readonly AccessTools.FieldRef<MovementContext, Player> PlayerOf =
-            AccessTools.FieldRefAccess<MovementContext, Player>("_player");
+        protected override MethodBase GetTargetMethod() =>
+            AccessTools.Method(typeof(MovementState), nameof(MovementState.ClampRotation));
 
-        static void Prefix(MovementState __instance)
+        [PatchPrefix]
+        private static void Prefix(MovementState __instance)
         {
             // Bots and Fika's observed players run their rotation through the same states.
             var ctx = __instance.MovementContext;
             if (ctx == null) return;
-            var player = PlayerOf(ctx);
+            var player = ctx._player;
             if (player == null || !player.IsYourPlayer) return;
 
             __instance.StateSensitivity = 1f;
@@ -37,12 +39,15 @@ namespace UniversalSensitivity
     // Sprinting also lerps the state sensitivity and the turn clamp down as stamina drains. The pin above
     // already eats the sensitivity half every frame; skipping the whole call keeps the clamp from sagging
     // too, so turning mid-sprint feels like turning while standing.
-    [HarmonyPatch(typeof(MovementContext), nameof(MovementContext.UpdateStateValues))]
-    static class SprintDrainPatch
+    internal sealed class SprintDrainPatch : ModulePatch
     {
-        static bool Prefix(MovementContext __instance)
+        protected override MethodBase GetTargetMethod() =>
+            AccessTools.Method(typeof(MovementContext), nameof(MovementContext.UpdateStateValues));
+
+        [PatchPrefix]
+        private static bool Prefix(MovementContext __instance)
         {
-            var player = StateSensitivityPatch.PlayerOf(__instance);
+            var player = __instance._player;
             return player == null || !player.IsYourPlayer;
         }
     }
@@ -51,12 +56,15 @@ namespace UniversalSensitivity
     // accumulator at a hardwired speed. Scaling the deltas by the multiplier normal look uses brings
     // alt-look in line with everything else, and the 3x on top is what makes it usable — on your
     // sensitivity alone the head crawls. Guarded to your player; bots steer their heads through here too.
-    [HarmonyPatch(typeof(Player), nameof(Player.Look))]
-    static class FreeLookPatch
+    internal sealed class FreeLookPatch : ModulePatch
     {
-        const float Scale = 3f;
+        private const float Scale = 3f;
 
-        static void Prefix(Player __instance, ref float deltaLookY, ref float deltaLookX)
+        protected override MethodBase GetTargetMethod() =>
+            AccessTools.Method(typeof(Player), nameof(Player.Look));
+
+        [PatchPrefix]
+        private static void Prefix(Player __instance, ref float deltaLookY, ref float deltaLookX)
         {
             if (!__instance.IsYourPlayer) return;
 
@@ -72,14 +80,17 @@ namespace UniversalSensitivity
     // the same frame it was made. The jump itself — height, takeoff delay, the overweight penalty — runs
     // in the state's motion half and stays untouched. Run and the pose transitions share the same lerp
     // constant but never read as laggy, so only the jump state gets corrected.
-    [HarmonyPatch(typeof(JumpPlayerState), nameof(JumpPlayerState.ApplyMovementAndRotation))]
-    static class AirTurnPatch
+    internal sealed class AirTurnPatch : ModulePatch
     {
-        static void Postfix(JumpPlayerState __instance)
+        protected override MethodBase GetTargetMethod() =>
+            AccessTools.Method(typeof(JumpPlayerState), nameof(JumpPlayerState.ApplyMovementAndRotation));
+
+        [PatchPostfix]
+        private static void Postfix(JumpPlayerState __instance)
         {
             var ctx = __instance.MovementContext;
             if (ctx == null) return;
-            var player = StateSensitivityPatch.PlayerOf(ctx);
+            var player = ctx._player;
             if (player == null || !player.IsYourPlayer) return;
 
             ctx.ApplyRotation(Quaternion.AngleAxis(ctx.Yaw, Vector3.up));
